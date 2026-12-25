@@ -391,6 +391,7 @@
 
     const adminBadge = document.getElementById('adminHeaderBadge');
     adminBadge.classList.toggle('hidden', !state.adminUnlocked);
+    adminBadge.classList.toggle('sm:inline-flex', state.adminUnlocked);
   }
 
   function populateMachineDropdowns() {
