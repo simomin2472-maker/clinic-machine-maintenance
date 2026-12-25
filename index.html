@@ -100,6 +100,10 @@
         <span id="adminHeaderBadge" class="hidden items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
           Admin Unlocked
         </span>
+        <button id="helpToggleBtn" type="button" aria-expanded="false" class="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition">
+          <span class="font-bold">?</span>
+          <span>Help</span>
+        </button>
         <button id="refreshBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
           <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -134,6 +138,21 @@
 
   <!-- Main Container -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-5 no-print">
+
+    <!-- Collapsible Quick Help Guide -->
+    <div id="helpGuidePanel" class="hidden bg-teal-50/90 border border-teal-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-teal-950">How This System Works</h2>
+          <ul class="mt-2 space-y-1.5 text-xs sm:text-sm text-teal-900 list-disc pl-5">
+            <li><strong>Daily / Weekly OT Checklist:</strong> Open <em>OT Checklist</em>, choose Daily or Weekly, tap Pass/Fail for each item, and submit (any failed check emails Manager &amp; Doctor).</li>
+            <li><strong>QR Scan, Breakdowns &amp; Vendor WhatsApp:</strong> Scan a machine QR sticker or click any machine card to view history, log a fault with a photo, or WhatsApp the vendor in 1 tap.</li>
+            <li><strong>Service Logging &amp; Auto Alerts:</strong> Log PM/calibration &amp; laser shots to auto-update next due dates, sync <code>Cost_Summary</code>, and trigger daily 9:00 AM IST alerts.</li>
+          </ul>
+        </div>
+        <button id="closeHelpGuideBtn" type="button" class="text-teal-700 hover:text-teal-950 font-bold text-lg leading-none px-1">&times;</button>
+      </div>
+    </div>
 
     <!-- Blank APPS_SCRIPT_URL Setup Banner -->
     <div id="setupBanner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 sm:p-5 shadow-sm">
@@ -353,10 +372,10 @@
           <!-- Instant 1-Tap WhatsApp CTA after submitting breakdown -->
           <div id="brkPostSubmitWa" class="hidden mt-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
             <p class="text-xs font-bold text-emerald-900">Ticket Saved! Notify Vendor Immediately:</p>
-            <a id="brkPostWaLink" href="#" target="_blank" rel="noopener noreferrer"
+            <button id="brkPostWaBtn" type="button"
               class="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition">
               Send 1-Tap WhatsApp to Vendor
-            </a>
+            </button>
           </div>
         </div>
 
@@ -829,6 +848,32 @@
           <textarea id="tText" rows="3" required class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea>
         </div>
         <button id="saveTmplBtn" type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm">Save Template</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Quick Update Shots -->
+  <div id="updateShotsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Update Laser / Shot Counter</h3>
+        <button id="closeShotsModal" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+      </div>
+      <div class="text-xs text-slate-600 space-y-1">
+        <div id="shotsModalMachineLabel" class="font-bold text-slate-900"></div>
+        <div id="shotsModalCurrent"></div>
+        <div class="text-[11px] text-slate-400">Updates shot usage only; service due dates stay unchanged.</div>
+      </div>
+      <form id="updateShotsForm" class="space-y-3">
+        <input id="shotsModalMachineId" type="hidden" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Latest Shot Count Reading *</label>
+          <input id="shotsModalInput" type="number" min="0" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button id="cancelShotsModal" type="button" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">Cancel</button>
+          <button id="shotsModalSubmitBtn" type="submit" class="px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold">Save Shots</button>
+        </div>
       </form>
     </div>
   </div>

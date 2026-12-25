@@ -160,7 +160,7 @@ const TEXT_COLS = {
 const DEFAULT_SETTINGS = [
   ['Clinic_Title', 'Clinic Equipment & Maintenance', 'Displayed as the app and email header title'],
   ['Manager_Email', 'replace-with-manager@gmail.com', 'Clinic Manager email for maintenance and breakdown alerts'],
-  ['Doctor_Email', 'replace-with-doctor@gmail.com', 'Doctor / Owner email for maintenance and breakdown alerts'],
+  ['Doctor_Email', 'replace-with-doctor@gmail.com', 'Doctor / Owner email for maintenance and breakdown alerts (e.g., dryakshoza@gmail.com)'],
   ['Admin_Passcode', '123456', 'Server-verified passcode for the Admin Panel'],
   ['Service_Reminder_Days', '7', 'Days before Next_Service_Due to show Due Soon / send reminder'],
   ['AMC_Reminder_Days', '30', 'Days before AMC_Expiry_Date to flag AMC expiring soon'],
@@ -506,6 +506,9 @@ function doPost(e) {
     }
     if (action === 'submitChecklist') {
       return jsonResponse_(handleSubmitChecklist_(ss, settings, payload));
+    }
+    if (action === 'update_shots') {
+      return jsonResponse_(handleUpdateShots_(ss, settings, payload));
     }
 
     // Admin actions: verify passcode server-side on EVERY request
@@ -905,6 +908,52 @@ function handleSubmitChecklist_(ss, settings, payload) {
     checkId: checkId,
     machines: readMachines_(ss),
     checklistLogs: readChecklistLogs_(ss),
+  };
+}
+
+function handleUpdateShots_(ss, settings, payload) {
+  const now = getNowIst_();
+  const machineId = String(payload.machineId || '').trim().toUpperCase();
+  if (!machineId) throw new Error('Machine ID is required.');
+
+  const newShots = Number(payload.shots);
+  if (isNaN(newShots) || newShots < 0 || !isFinite(newShots)) {
+    throw new Error('Please enter a valid non-negative shot count.');
+  }
+  const roundedShots = Math.round(newShots);
+
+  const machinesSheet = ss.getSheetByName(SHEETS.MACHINES);
+  const machineObj = findRowByKey_(machinesSheet, 'Machine_ID', machineId);
+  if (!machineObj) throw new Error('Machine not found: ' + machineId);
+
+  const currentShots = toNum_(machineObj.row.Current_Shots, 0);
+  if (roundedShots < currentShots && !payload.confirmLower) {
+    return {
+      ok: false,
+      lowerReadingError: true,
+      currentShots: currentShots,
+      error: 'New shot reading (' + roundedShots + ') is lower than current shots (' + currentShots + '). Confirm if correcting the counter.',
+    };
+  }
+
+  // Update ONLY Current_Shots and Updated_At (preserve Last_Service_Date & Next_Service_Due)
+  updateMachineCells_(machinesSheet, machineObj.rowIndex, {
+    Current_Shots: roundedShots,
+    Updated_At: now.timestamp,
+  });
+
+  const maxLimit = toNum_(machineObj.row.Max_Shot_Limit, 0);
+  const shotThresh = toNum_(settings.Shot_Alert_Percent, 90);
+  const shotPercent = maxLimit > 0 ? Math.round((roundedShots / maxLimit) * 100) : 0;
+  const shotAlert = maxLimit > 0 && shotPercent >= shotThresh;
+
+  return {
+    ok: true,
+    machineId: machineId,
+    currentShots: roundedShots,
+    shotPercent: shotPercent,
+    shotAlert: shotAlert,
+    machines: readMachines_(ss),
   };
 }
 

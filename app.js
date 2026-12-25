@@ -35,6 +35,8 @@
     adminUnlocked: false,
     adminPasscode: '',
     adminSubTab: 'machines',
+    qrPrintSingleId: null,
+    lastBrkWaContext: null,
   };
 
   // ==========================================================================
@@ -247,6 +249,34 @@
 
     document.getElementById('refreshBtn').addEventListener('click', () => loadBootstrapData());
 
+    // Help guide toggle
+    const helpBtn = document.getElementById('helpToggleBtn');
+    const helpPanel = document.getElementById('helpGuidePanel');
+    helpBtn.addEventListener('click', () => {
+      const willOpen = helpPanel.classList.contains('hidden');
+      helpPanel.classList.toggle('hidden', !willOpen);
+      helpBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+    document.getElementById('closeHelpGuideBtn').addEventListener('click', () => {
+      helpPanel.classList.add('hidden');
+      helpBtn.setAttribute('aria-expanded', 'false');
+    });
+
+    // Update Shots modal
+    document.getElementById('closeShotsModal').addEventListener('click', () => {
+      document.getElementById('updateShotsModal').classList.add('hidden');
+    });
+    document.getElementById('cancelShotsModal').addEventListener('click', () => {
+      document.getElementById('updateShotsModal').classList.add('hidden');
+    });
+    document.getElementById('updateShotsForm').addEventListener('submit', onSubmitUpdateShots);
+
+    // Post-breakdown WhatsApp button
+    document.getElementById('brkPostWaBtn').addEventListener('click', () => {
+      if (!state.lastBrkWaContext) return;
+      openVendorWhatsApp(state.lastBrkWaContext.machineId, state.lastBrkWaContext.detailText, state.lastBrkWaContext.ticketId);
+    });
+
     // Dashboard filters
     document.getElementById('dashSearch').addEventListener('input', renderDashboard);
     document.getElementById('dashCategoryFilter').addEventListener('change', renderDashboard);
@@ -320,7 +350,7 @@
     });
 
     // QR Print Modal
-    document.getElementById('openQrPrintBtn').addEventListener('click', openQrPrintModal);
+    document.getElementById('openQrPrintBtn').addEventListener('click', () => openQrPrintModal(null));
     document.getElementById('closeQrPrintModal').addEventListener('click', () => {
       document.getElementById('qrPrintModal').classList.add('hidden');
     });
@@ -528,8 +558,7 @@
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             ${openBreakdowns.slice(0, 4).map((b) => {
-              const machine = state.machines.find((m) => m.Machine_ID === b.Machine_ID);
-              const waUrl = machine ? buildWhatsAppUrl(machine, `Breakdown Ticket ${b.Ticket_ID} (${b.Severity}): ${b.Issue_Description}`) : '';
+              const waDetail = `Breakdown Ticket ${b.Ticket_ID} (${b.Severity}): ${b.Issue_Description}`;
               return `
                 <div class="bg-white rounded-xl border border-red-200 p-3 flex items-start justify-between gap-3">
                   <div class="min-w-0">
@@ -538,7 +567,7 @@
                     <div class="text-xs text-slate-600 line-clamp-1 mt-0.5">${esc(b.Issue_Description)}</div>
                   </div>
                   <div class="flex flex-col gap-1 shrink-0">
-                    ${waUrl ? `<a href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold text-center">WhatsApp</a>` : ''}
+                    <button type="button" onclick="window.__cmmsOpenWhatsApp('${esc(b.Machine_ID)}', '${escJs(waDetail)}', '${esc(b.Ticket_ID)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold text-center">WhatsApp</button>
                     <button type="button" onclick="window.__cmmsOpenResolve('${esc(b.Ticket_ID)}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-bold">Resolve</button>
                   </div>
                 </div>
@@ -613,10 +642,12 @@
       `
       : '';
 
-    const waUrl = buildWhatsAppUrl(m, '');
+    const trackShots = m.Track_Shots === 'YES';
 
     return `
-      <div class="bg-white rounded-2xl border ${evalA.isDown ? 'border-red-300' : 'border-slate-200'} p-4 shadow-sm flex flex-col justify-between gap-3 hover:border-teal-400 transition">
+      <div onclick="window.__cmmsOpenDirect('${esc(m.Machine_ID)}')" role="button" tabindex="0"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.__cmmsOpenDirect('${esc(m.Machine_ID)}');}"
+        class="cursor-pointer bg-white rounded-2xl border ${evalA.isDown ? 'border-red-300' : 'border-slate-200'} p-4 shadow-sm flex flex-col justify-between gap-3 hover:border-teal-500 hover:shadow-md transition">
         <div class="space-y-2.5">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
@@ -643,19 +674,24 @@
           ${shotBlock}
         </div>
 
-        <div class="grid grid-cols-4 gap-1.5 pt-2 border-t border-slate-100">
-          <button type="button" onclick="window.__cmmsOpenDirect('${esc(m.Machine_ID)}')" class="py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">
-            QR Card
+        <div class="grid ${trackShots ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-4'} gap-1.5 pt-2 border-t border-slate-100">
+          <button type="button" onclick="event.stopPropagation(); window.__cmmsOpenDirect('${esc(m.Machine_ID)}')" class="py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">
+            View Details
           </button>
-          <button type="button" onclick="window.__cmmsQuickService('${esc(m.Machine_ID)}')" class="py-1.5 px-2 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-bold">
+          <button type="button" onclick="event.stopPropagation(); window.__cmmsQuickService('${esc(m.Machine_ID)}')" class="py-1.5 px-2 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-bold">
             + Service
           </button>
-          <button type="button" onclick="window.__cmmsQuickBreakdown('${esc(m.Machine_ID)}')" class="py-1.5 px-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold">
+          ${trackShots ? `
+            <button type="button" onclick="event.stopPropagation(); window.__cmmsOpenUpdateShots('${esc(m.Machine_ID)}')" class="py-1.5 px-2 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 text-[11px] font-bold">
+              Update Shots
+            </button>
+          ` : ''}
+          <button type="button" onclick="event.stopPropagation(); window.__cmmsQuickBreakdown('${esc(m.Machine_ID)}')" class="py-1.5 px-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold">
             Fault
           </button>
-          ${waUrl
-            ? `<a href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer" class="py-1.5 px-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold text-center">WhatsApp</a>`
-            : `<span class="py-1.5 px-2 rounded-lg bg-slate-50 text-slate-400 text-[11px] font-semibold text-center">No Phone</span>`}
+          <button type="button" onclick="event.stopPropagation(); window.__cmmsOpenWhatsApp('${esc(m.Machine_ID)}')" class="py-1.5 px-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold text-center">
+            WhatsApp
+          </button>
         </div>
       </div>
     `;
@@ -687,16 +723,21 @@
     const machineBreakdowns = state.breakdowns.filter((b) => b.Machine_ID === m.Machine_ID);
     const openBrk = machineBreakdowns.filter((b) => b.Status !== 'Resolved');
     const waText = openBrk.length > 0
-      ? `Open Breakdown ${openBrk[0].Ticket_ID}: ${openBrk[0].Issue_Description}`
+      ? `Open Breakdown ${openBrk[0].Ticket_ID} (${openBrk[0].Severity}): ${openBrk[0].Issue_Description}`
       : 'Requesting routine service / technical support.';
-    const waUrl = buildWhatsAppUrl(m, waText);
+    const trackShots = m.Track_Shots === 'YES';
 
     container.innerHTML = `
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <button type="button" onclick="window.__cmmsExitDirect()" class="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 hover:underline">
           ← Back to All Equipment
         </button>
-        <span class="text-xs font-semibold text-slate-500">QR Direct Machine View</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="window.__cmmsPrintSingleQr('${esc(m.Machine_ID)}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">
+            Print QR
+          </button>
+          <span class="text-xs font-semibold text-slate-500 hidden sm:inline">Machine Detail View</span>
+        </div>
       </div>
 
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
@@ -733,29 +774,41 @@
           </div>
         </div>
 
-        ${m.Track_Shots === 'YES' && Number(m.Max_Shot_Limit) > 0 ? `
-          <div class="bg-purple-50 border border-purple-200 rounded-xl p-3.5">
-            <div class="flex justify-between text-xs font-bold text-purple-900 mb-1.5">
+        ${trackShots ? `
+          <div class="bg-purple-50 border border-purple-200 rounded-xl p-3.5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-purple-900">
               <span>Shot Counter Usage</span>
-              <span>${Number(m.Current_Shots).toLocaleString('en-IN')} / ${Number(m.Max_Shot_Limit).toLocaleString('en-IN')} (${evalA.shotPercent}%)</span>
+              <div class="flex items-center gap-2">
+                <span>${Number(m.Current_Shots).toLocaleString('en-IN')}${Number(m.Max_Shot_Limit) > 0 ? ' / ' + Number(m.Max_Shot_Limit).toLocaleString('en-IN') + ' (' + evalA.shotPercent + '%)' : ' shots'}</span>
+                <button type="button" onclick="window.__cmmsOpenUpdateShots('${esc(m.Machine_ID)}')" class="px-2.5 py-1 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold">
+                  Update Shots
+                </button>
+              </div>
             </div>
-            <div class="w-full h-2.5 rounded-full bg-purple-200 overflow-hidden">
-              <div class="h-full bg-purple-700" style="width:${Math.min(100, evalA.shotPercent)}%"></div>
-            </div>
+            ${Number(m.Max_Shot_Limit) > 0 ? `
+              <div class="w-full h-2.5 rounded-full bg-purple-200 overflow-hidden">
+                <div class="h-full bg-purple-700" style="width:${Math.min(100, evalA.shotPercent)}%"></div>
+              </div>
+            ` : ''}
           </div>
         ` : ''}
 
         <!-- 1-Tap Action Buttons -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-${trackShots ? '4' : '3'} gap-2.5 pt-1">
           <button type="button" onclick="window.__cmmsQuickService('${esc(m.Machine_ID)}')" class="py-3 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold shadow-sm">
             Log Service / PM
           </button>
+          ${trackShots ? `
+            <button type="button" onclick="window.__cmmsOpenUpdateShots('${esc(m.Machine_ID)}')" class="py-3 px-4 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-sm font-bold shadow-sm">
+              Update Shots
+            </button>
+          ` : ''}
           <button type="button" onclick="window.__cmmsQuickBreakdown('${esc(m.Machine_ID)}')" class="py-3 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold shadow-sm">
             Report Breakdown
           </button>
-          ${waUrl
-            ? `<a href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer" class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold text-center shadow-sm">1-Tap WhatsApp Vendor</a>`
-            : `<div class="py-3 px-4 rounded-xl bg-slate-100 text-slate-500 text-sm font-semibold text-center">No Vendor Phone</div>`}
+          <button type="button" onclick="window.__cmmsOpenWhatsApp('${esc(m.Machine_ID)}', '${escJs(waText)}', '${openBrk.length > 0 ? esc(openBrk[0].Ticket_ID) : ''}')" class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold text-center shadow-sm">
+            1-Tap WhatsApp Vendor
+          </button>
         </div>
       </div>
 
@@ -930,16 +983,13 @@
       state.breakdowns = data.breakdowns || state.breakdowns;
       state.costSummary = data.costSummary || state.costSummary;
 
-      const machine = state.machines.find((m) => m.Machine_ID === machineId);
       const waCta = document.getElementById('brkPostSubmitWa');
-      const waLink = document.getElementById('brkPostWaLink');
-      const waUrl = machine ? buildWhatsAppUrl(machine, `Breakdown Ticket ${data.ticketId} (${severity}): ${issueDescription}`) : '';
-      if (waUrl) {
-        waLink.href = waUrl;
-        waCta.classList.remove('hidden');
-      } else {
-        waCta.classList.add('hidden');
-      }
+      state.lastBrkWaContext = {
+        machineId: machineId,
+        ticketId: data.ticketId,
+        detailText: `Breakdown Ticket ${data.ticketId} (${severity}): ${issueDescription}`,
+      };
+      waCta.classList.remove('hidden');
 
       document.getElementById('brkIssue').value = '';
       clearPhoto('brk');
@@ -1008,12 +1058,10 @@
             </div>
           ` : `
             <div class="flex flex-wrap items-center gap-2 pt-1">
-              ${waUrl ? `
-                <a href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer" onclick="window.__cmmsMarkVendorNotified('${esc(b.Ticket_ID)}')"
-                  class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
-                  1-Tap WhatsApp Vendor
-                </a>
-              ` : ''}
+              <button type="button" onclick="window.__cmmsOpenWhatsApp('${esc(b.Machine_ID)}', '${escJs(`Breakdown Ticket ${b.Ticket_ID} (${b.Severity}): ${b.Issue_Description}`)}', '${esc(b.Ticket_ID)}')"
+                class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                1-Tap WhatsApp Vendor
+              </button>
               <select onchange="window.__cmmsChangeBrkStatus('${esc(b.Ticket_ID)}', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white font-semibold">
                 <option value="Open" ${b.Status === 'Open' ? 'selected' : ''}>Open</option>
                 <option value="Vendor Contacted" ${b.Status === 'Vendor Contacted' ? 'selected' : ''}>Vendor Contacted</option>
@@ -1645,10 +1693,74 @@
   }
 
   // ==========================================================================
-  // PRINTABLE QR STICKERS
+  // PRINTABLE QR STICKERS & QUICK UPDATE SHOTS
   // ==========================================================================
 
-  function openQrPrintModal() {
+  function openUpdateShotsModal(machineId) {
+    const m = state.machines.find((item) => item.Machine_ID === machineId);
+    if (!m) return;
+    document.getElementById('shotsModalMachineId').value = m.Machine_ID;
+    document.getElementById('shotsModalMachineLabel').textContent = `${m.Machine_ID} — ${m.Machine_Name}`;
+    document.getElementById('shotsModalCurrent').textContent =
+      `Current Shots: ${Number(m.Current_Shots || 0).toLocaleString('en-IN')}` +
+      (Number(m.Max_Shot_Limit) > 0 ? ` / ${Number(m.Max_Shot_Limit).toLocaleString('en-IN')}` : '');
+    document.getElementById('shotsModalInput').value = Number(m.Current_Shots || 0);
+    document.getElementById('updateShotsModal').classList.remove('hidden');
+  }
+
+  async function onSubmitUpdateShots(e) {
+    e.preventDefault();
+    const machineId = document.getElementById('shotsModalMachineId').value;
+    const shots = Number(document.getElementById('shotsModalInput').value);
+    const m = state.machines.find((item) => item.Machine_ID === machineId);
+    if (!m) return;
+
+    let confirmLower = false;
+    const current = Number(m.Current_Shots || 0);
+    if (shots < current) {
+      const ok = confirm(`New shot count (${shots.toLocaleString('en-IN')}) is lower than current shots (${current.toLocaleString('en-IN')}). Confirm counter correction?`);
+      if (!ok) return;
+      confirmLower = true;
+    }
+
+    const btn = document.getElementById('shotsModalSubmitBtn');
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+    try {
+      const data = await postApi({
+        action: 'update_shots',
+        machineId: machineId,
+        shots: shots,
+        confirmLower: confirmLower,
+      });
+      state.machines = data.machines || state.machines;
+      document.getElementById('updateShotsModal').classList.add('hidden');
+      showToast(`Shots updated for ${machineId}: ${Number(data.currentShots).toLocaleString('en-IN')}`, 'success');
+      renderAll();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Save Shots';
+    }
+  }
+
+  function openQrPrintModal(singleMachineId) {
+    const filterEl = document.getElementById('qrPrintFilter');
+    // Remove any previous single-machine option
+    const prevSingle = filterEl.querySelector('option[data-single="1"]');
+    if (prevSingle) prevSingle.remove();
+
+    if (singleMachineId) {
+      const opt = document.createElement('option');
+      opt.value = 'SINGLE:' + singleMachineId;
+      opt.textContent = 'Selected Machine (' + singleMachineId + ')';
+      opt.setAttribute('data-single', '1');
+      filterEl.prepend(opt);
+      filterEl.value = opt.value;
+    } else {
+      filterEl.value = 'ACTIVE';
+    }
     document.getElementById('qrPrintModal').classList.remove('hidden');
     renderQrStickers();
   }
@@ -1656,6 +1768,9 @@
   function renderQrStickers() {
     const filter = document.getElementById('qrPrintFilter').value;
     const machines = state.machines.filter((m) => {
+      if (filter.startsWith('SINGLE:')) {
+        return m.Machine_ID === filter.slice(7);
+      }
       if (m.Status === 'Retired') return false;
       if (filter === 'ACTIVE') return true;
       return m.Category === filter;
@@ -1798,19 +1913,51 @@
     });
   }
 
+  function isValidVendorPhone(rawPhone) {
+    const digits = String(rawPhone || '').replace(/\D/g, '');
+    if (digits.length < 10) return { ok: false, digits: '' };
+    const local10 = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+    const dummyList = ['9876543210', '1234567890', '0000000000', '9999999999', '1111111111'];
+    if (dummyList.indexOf(local10) !== -1) return { ok: false, digits: '' };
+    if (/^(\d)\1{9}$/.test(local10)) return { ok: false, digits: '' };
+    if (/^90000000\d\d$/.test(local10)) return { ok: false, digits: '' };
+    const finalDigits = digits.length === 10 ? '91' + digits : digits;
+    return { ok: true, digits: finalDigits };
+  }
+
   function buildWhatsAppUrl(machine, detailText) {
-    let digits = String(machine.Vendor_Phone || '').replace(/\D/g, '');
-    if (!digits) return '';
-    if (digits.length === 10) digits = '91' + digits;
+    const check = isValidVendorPhone(machine.Vendor_Phone);
+    if (!check.ok) return '';
+    let faultSummary = detailText;
+    if (!faultSummary) {
+      const openBrk = state.breakdowns.find((b) => b.Machine_ID === machine.Machine_ID && b.Status !== 'Resolved');
+      faultSummary = openBrk
+        ? `Open Fault ${openBrk.Ticket_ID} (${openBrk.Severity}): ${openBrk.Issue_Description}`
+        : 'Please assist with routine service / technical support.';
+    }
     const lines = [
       `*${state.clinicTitle}* — Equipment Support`,
       `Machine: ${machine.Machine_Name} (${machine.Machine_ID})`,
       machine.Brand_Model ? `Model: ${machine.Brand_Model}` : '',
       machine.Serial_Number ? `Serial No: ${machine.Serial_Number}` : '',
       `Room: ${machine.Location_Room || '-'}`,
-      detailText ? `Details: ${detailText}` : 'Please assist with service/support.',
+      `Details: ${faultSummary}`,
     ].filter(Boolean);
-    return `https://wa.me/${digits}?text=${encodeURIComponent(lines.join('\n'))}`;
+    return `https://wa.me/${check.digits}?text=${encodeURIComponent(lines.join('\n'))}`;
+  }
+
+  function openVendorWhatsApp(machineId, detailText, ticketId) {
+    const machine = state.machines.find((m) => m.Machine_ID === machineId);
+    if (!machine) return showToast('Machine not found.', 'error');
+    const url = buildWhatsAppUrl(machine, detailText || '');
+    if (!url) {
+      showToast('Please add a real Vendor WhatsApp number in Admin Panel → Edit Machine first.', 'info');
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+    if (ticketId) {
+      window.__cmmsMarkVendorNotified(ticketId);
+    }
   }
 
   // ==========================================================================
@@ -1824,9 +1971,13 @@
   };
   window.__cmmsOpenDirect = (machineId) => {
     state.directMachineId = machineId;
+    setMachineQueryParam(machineId);
     renderDirectMachineView(machineId);
     switchTab('dashboard');
   };
+  window.__cmmsPrintSingleQr = (machineId) => openQrPrintModal(machineId);
+  window.__cmmsOpenUpdateShots = (machineId) => openUpdateShotsModal(machineId);
+  window.__cmmsOpenWhatsApp = (machineId, detailText, ticketId) => openVendorWhatsApp(machineId, detailText, ticketId);
   window.__cmmsExitDirect = () => {
     state.directMachineId = null;
     clearMachineQueryParam();
@@ -1899,6 +2050,12 @@
     }
   };
 
+  function setMachineQueryParam(machineId) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('machine', machineId);
+    window.history.replaceState({}, '', url.toString());
+  }
+
   function clearMachineQueryParam() {
     const url = new URL(window.location.href);
     if (url.searchParams.has('machine')) {
@@ -1957,5 +2114,15 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function escJs(str) {
+    return String(str === null || str === undefined ? '' : str)
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/\r?\n/g, ' ')
+      .replace(/</g, '\\x3c')
+      .replace(/>/g, '\\x3e')
+      .replace(/"/g, '&quot;');
   }
 })();
