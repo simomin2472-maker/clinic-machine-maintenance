@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title id="docTitle">Clinic Equipment &amp; Maintenance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            teal: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              200: '#99f6e4',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tab-btn-active {
+      color: #0f766e;
+      border-color: #0f766e;
+      background-color: #f0fdfa;
+    }
+    .mobile-nav-active {
+      color: #0f766e;
+    }
+    .spinner {
+      border: 3px solid rgba(15, 118, 110, 0.15);
+      border-top-color: #0f766e;
+      border-radius: 50%;
+      width: 22px;
+      height: 22px;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #qrPrintArea, #qrPrintArea * {
+        visibility: visible !important;
+      }
+      #qrPrintArea {
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        padding: 8mm !important;
+        background: #ffffff !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .qr-sticker-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen pb-24 md:pb-10">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 md:px-0 pointer-events-none no-print"></div>
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085m-1.745 1.437L5.909 7.5H4.5L2.25 3.75l1.5-1.5L7.5 4.5v1.409l4.26 4.26m-1.745 1.437l1.745-1.437m6.615 8.206L15.75 15.75M4.867 19.125h.008v.008h-.008v-.008z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 id="headerClinicTitle" class="text-base sm:text-lg font-bold text-slate-900 truncate">Clinic Equipment &amp; Maintenance</h1>
+          <p id="headerSyncMeta" class="text-xs text-slate-500 truncate">CMMS • IST Sync Ready</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="adminHeaderBadge" class="hidden sm:inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+          Admin Unlocked
+        </span>
+        <button id="refreshBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          <span class="hidden sm:inline">Refresh</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Desktop Navigation Tabs -->
+    <nav class="hidden md:block bg-white border-t border-slate-100">
+      <div class="max-w-7xl mx-auto px-6 flex items-center gap-2">
+        <button type="button" data-tab="dashboard" class="nav-tab px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-teal-700 transition">
+          Dashboard
+        </button>
+        <button type="button" data-tab="service" class="nav-tab px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-teal-700 transition">
+          Log Service
+        </button>
+        <button type="button" data-tab="breakdowns" class="nav-tab px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-teal-700 transition flex items-center gap-1.5">
+          Breakdowns
+          <span id="desktopBrkBadge" class="hidden px-1.5 py-0.5 text-xs rounded-full bg-red-600 text-white font-bold">0</span>
+        </button>
+        <button type="button" data-tab="checklist" class="nav-tab px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-teal-700 transition">
+          OT &amp; Daily Checklist
+        </button>
+        <button type="button" data-tab="admin" class="nav-tab px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-teal-700 transition ml-auto">
+          Admin Panel
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-5 no-print">
+
+    <!-- Blank APPS_SCRIPT_URL Setup Banner -->
+    <div id="setupBanner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 sm:p-5 shadow-sm">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0 font-bold">!</div>
+        <div class="space-y-1.5 text-sm text-amber-950">
+          <h2 class="font-bold text-base">Backend Not Connected Yet (Setup Required)</h2>
+          <p>
+            <code>APPS_SCRIPT_URL</code> in <code>config.js</code> is currently blank. Follow <code>SETUP.md</code> (5 minutes) to deploy
+            <code>google-apps-script/Code.gs</code> on Google Sheets, paste your Web App URL into <code>config.js</code>, and redeploy.
+          </p>
+          <p class="text-xs text-amber-800">Showing sample preview data locally until connected. Write actions require a live Apps Script URL.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading Indicator -->
+    <div id="globalLoading" class="hidden bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-sm">
+      <div class="spinner mb-2"></div>
+      <p class="text-sm font-medium text-slate-600">Loading equipment database from Google Sheets...</p>
+    </div>
+
+    <!-- QR Direct-Link Machine View (?machine=MCH001 or Quick View) -->
+    <section id="qrDirectView" class="hidden space-y-4">
+      <!-- Populated dynamically by app.js -->
+    </section>
+
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel space-y-5">
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" id="dashboardKpis"></div>
+
+      <!-- Active Breakdowns Strip -->
+      <div id="activeBreakdownsStrip" class="hidden"></div>
+
+      <!-- Search & Filter Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <input id="dashSearch" type="search" placeholder="Search machine name, ID (MCH001), room, serial, or vendor..."
+              class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+          </div>
+          <select id="dashCategoryFilter" class="px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="ALL">All Categories</option>
+            <option value="Clinical / Aesthetic">Clinical / Aesthetic</option>
+            <option value="Surgical / OT">Surgical / OT</option>
+            <option value="Sterilization">Sterilization</option>
+            <option value="Diagnostic">Diagnostic</option>
+            <option value="Utility / Backup">Utility / Backup</option>
+          </select>
+          <select id="dashStatusFilter" class="px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="ACTIVE">All Active (Exclude Retired)</option>
+            <option value="ALERTS">Attention / Due / Down Only</option>
+            <option value="Operational">Operational</option>
+            <option value="Breakdown / Down">Breakdown / Down</option>
+            <option value="Under Maintenance">Under Maintenance</option>
+            <option value="Retired">Retired</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Machine Cards Grid -->
+      <div id="machinesGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- TAB 2: LOG SERVICE -->
+    <section id="tab-service" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Service Form -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h2 class="text-lg font-bold text-slate-900 mb-1">Log Service / Preventive Maintenance</h2>
+          <p class="text-xs text-slate-500 mb-4">Updates machine next due date, shot counter, and syncs Cost Summary automatically.</p>
+
+          <form id="serviceForm" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Machine *</label>
+              <select id="srvMachineId" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-teal-500"></select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Service Date (IST) *</label>
+                <input id="srvDate" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Service Type *</label>
+                <select id="srvType" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                  <option value="Preventive Maintenance (PM)">Preventive Maintenance (PM)</option>
+                  <option value="Calibration">Calibration</option>
+                  <option value="AMC Visit">AMC Visit</option>
+                  <option value="Consumable / Lamp / Tip Change">Consumable / Lamp / Tip Change</option>
+                  <option value="Shot Counter Reset">Shot Counter Reset</option>
+                  <option value="Repair">Repair</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Vendor / Engineer</label>
+                <input id="srvVendor" type="text" placeholder="Engineer or company" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Verified By Staff *</label>
+                <input id="srvStaff" type="text" required placeholder="Staff / OT Nurse name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+            </div>
+
+            <!-- Shot counter group (auto-shown if machine tracks shots) -->
+            <div id="srvShotGroup" class="hidden bg-purple-50 border border-purple-200 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-purple-900">Current Shot Reading</label>
+                <span id="srvShotLimitHint" class="text-xs text-purple-700"></span>
+              </div>
+              <input id="srvShotReading" type="number" min="0" placeholder="e.g. 850000" class="w-full px-3 py-2 rounded-lg border border-purple-300 text-sm bg-white" />
+              <label class="flex items-center gap-2 text-xs text-purple-900 cursor-pointer">
+                <input id="srvResetShots" type="checkbox" class="rounded border-purple-400 text-teal-600" />
+                Reset machine shot counter to 0 (New Lamp / Handpiece installed)
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Cost (₹ INR)</label>
+                <input id="srvCost" type="number" min="0" step="any" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Next Service Due *</label>
+                <input id="srvNextDue" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Service Report / Bill Photo (Auto-compressed)</label>
+              <input id="srvPhotoInput" type="file" accept="image/*" capture="environment" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100" />
+              <div id="srvPhotoPreviewWrap" class="hidden mt-2 flex items-center gap-3">
+                <img id="srvPhotoPreview" alt="Service photo preview" class="w-16 h-16 object-cover rounded-lg border border-slate-200" />
+                <button id="srvPhotoClear" type="button" class="text-xs text-red-600 font-semibold hover:underline">Remove photo</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Notes / Parts Replaced</label>
+              <textarea id="srvNotes" rows="2" placeholder="Observations, filter cleaned, calibration passed..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+            </div>
+
+            <button id="srvSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm shadow-sm transition">
+              Save Service Log
+            </button>
+          </form>
+        </div>
+
+        <!-- Recent Service Logs -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h2 class="text-lg font-bold text-slate-900">Service History</h2>
+            <select id="srvHistoryFilter" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+              <option value="ALL">All Machines</option>
+            </select>
+          </div>
+          <div id="serviceLogsList" class="space-y-2.5 max-h-[680px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BREAKDOWNS -->
+    <section id="tab-breakdowns" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Report Breakdown Form -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h2 class="text-lg font-bold text-red-700 mb-1">Report Machine Breakdown</h2>
+          <p class="text-xs text-slate-500 mb-4">Logs downtime, sends instant alert to Manager &amp; Doctor, and prepares 1-tap WhatsApp message to vendor.</p>
+
+          <form id="breakdownForm" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Machine *</label>
+              <select id="brkMachineId" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"></select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Severity *</label>
+                <select id="brkSeverity" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                  <option value="Critical - Machine Down">Critical - Machine Down</option>
+                  <option value="High - Partial Impact">High - Partial Impact</option>
+                  <option value="Medium - Minor Issue">Medium - Minor Issue</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Reported By *</label>
+                <input id="brkReportedBy" type="text" required placeholder="Staff / Doctor name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Issue / Error Code Description *</label>
+              <textarea id="brkIssue" rows="3" required placeholder="Describe error code, unusual noise, cooling failure, leakage..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Fault / Error Screen Photo (Auto-compressed)</label>
+              <input id="brkPhotoInput" type="file" accept="image/*" capture="environment" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100" />
+              <div id="brkPhotoPreviewWrap" class="hidden mt-2 flex items-center gap-3">
+                <img id="brkPhotoPreview" alt="Breakdown photo preview" class="w-16 h-16 object-cover rounded-lg border border-slate-200" />
+                <button id="brkPhotoClear" type="button" class="text-xs text-red-600 font-semibold hover:underline">Remove photo</button>
+              </div>
+            </div>
+
+            <button id="brkSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm shadow-sm transition">
+              Submit Breakdown Ticket
+            </button>
+          </form>
+
+          <!-- Instant 1-Tap WhatsApp CTA after submitting breakdown -->
+          <div id="brkPostSubmitWa" class="hidden mt-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+            <p class="text-xs font-bold text-emerald-900">Ticket Saved! Notify Vendor Immediately:</p>
+            <a id="brkPostWaLink" href="#" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition">
+              Send 1-Tap WhatsApp to Vendor
+            </a>
+          </div>
+        </div>
+
+        <!-- Breakdown Tickets List -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h2 class="text-lg font-bold text-slate-900">Breakdown Tickets</h2>
+            <select id="brkFilterStatus" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+              <option value="OPEN">Open / In Progress</option>
+              <option value="ALL">All Tickets</option>
+              <option value="Resolved">Resolved Only</option>
+            </select>
+          </div>
+          <div id="breakdownsList" class="space-y-3 max-h-[680px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: DAILY / WEEKLY OT CHECKLIST -->
+    <section id="tab-checklist" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Daily &amp; Weekly Equipment / OT Checklist</h2>
+              <p class="text-xs text-slate-500">Verify readiness of OT &amp; Clinical equipment. Failed items automatically alert Manager &amp; Doctor.</p>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 shrink-0">
+              <button type="button" data-freq="Daily" class="chk-freq-btn px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-teal-700 shadow-sm">Daily</button>
+              <button type="button" data-freq="Weekly" class="chk-freq-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600">Weekly</button>
+            </div>
+          </div>
+
+          <form id="checklistForm" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Scope / Machine</label>
+                <select id="chkScopeMachine" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Performed By *</label>
+                <input id="chkPerformedBy" type="text" required placeholder="Nurse / Technician name" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between">
+              <span id="chkCountInfo" class="text-xs font-semibold text-slate-600"></span>
+              <button id="chkMarkAllPassBtn" type="button" class="text-xs font-semibold text-teal-700 hover:underline">Mark All Pass</button>
+            </div>
+
+            <div id="checklistItemsContainer" class="space-y-2.5"></div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Additional Round Notes</label>
+              <input id="chkNotes" type="text" placeholder="Optional observations..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+
+            <button id="chkSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm shadow-sm transition">
+              Submit Checklist
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <h2 class="text-lg font-bold text-slate-900">Recent Checklist Logs</h2>
+          <div id="checklistLogsList" class="space-y-2.5 max-h-[650px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ADMIN PANEL (PASSCODE LOCKED) -->
+    <section id="tab-admin" class="tab-panel hidden space-y-5">
+      <!-- Locked State -->
+      <div id="adminLockScreen" class="max-w-md mx-auto bg-white rounded-2xl border border-slate-200 p-6 shadow-sm text-center space-y-4">
+        <div class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center mx-auto">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Admin Panel Locked</h2>
+          <p class="text-xs text-slate-500 mt-1">Enter your server-verified Admin Passcode to manage machines, QR stickers, settings, and exports.</p>
+        </div>
+        <form id="adminLoginForm" class="space-y-3">
+          <input id="adminPasscodeInput" type="password" inputmode="numeric" required placeholder="Enter Admin Passcode"
+            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-center text-base tracking-widest focus:ring-2 focus:ring-teal-500" />
+          <button id="adminLoginBtn" type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm transition">
+            Unlock Admin Panel
+          </button>
+        </form>
+      </div>
+
+      <!-- Unlocked Admin Content -->
+      <div id="adminUnlockedContent" class="hidden space-y-5">
+        <!-- Admin Toolbar -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-admin-sub="machines" class="admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white">Machines &amp; QR</button>
+            <button type="button" data-admin-sub="costs" class="admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Cost Summary</button>
+            <button type="button" data-admin-sub="checklists" class="admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Checklist Items</button>
+            <button type="button" data-admin-sub="exports" class="admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">CSV Exports</button>
+            <button type="button" data-admin-sub="settings" class="admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Settings &amp; Alerts</button>
+          </div>
+          <button id="adminLogoutBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-red-50 text-red-700 hover:bg-red-100 transition">
+            Lock / Logout
+          </button>
+        </div>
+
+        <!-- Admin Sub 1: Machines & QR -->
+        <div id="admin-sub-machines" class="admin-sub-panel bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Equipment Registry</h3>
+              <p class="text-xs text-slate-500">Add or edit machines, AMC contracts, shot limits, and print QR stickers.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="openQrPrintBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white">
+                Print QR Stickers
+              </button>
+              <button id="addMachineBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white">
+                + Add Machine
+              </button>
+            </div>
+          </div>
+          <div id="adminMachinesTable" class="overflow-x-auto"></div>
+        </div>
+
+        <!-- Admin Sub 2: Cost Summary -->
+        <div id="admin-sub-costs" class="admin-sub-panel hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Maintenance Cost &amp; Downtime Summary</h3>
+              <p class="text-xs text-slate-500">Auto-synced to the Google Sheet <code>Cost_Summary</code> tab after every write.</p>
+            </div>
+            <button id="forceSyncCostBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100">
+              Sync Cost_Summary Now
+            </button>
+          </div>
+          <div id="costSummaryKpis" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+          <div id="costSummaryTable" class="overflow-x-auto"></div>
+        </div>
+
+        <!-- Admin Sub 3: Checklist Templates -->
+        <div id="admin-sub-checklists" class="admin-sub-panel hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Checklist Templates</h3>
+              <p class="text-xs text-slate-500">Customize Daily &amp; Weekly OT and Aesthetic equipment inspection points.</p>
+            </div>
+            <button id="addChecklistTmplBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white">
+              + Add Checklist Item
+            </button>
+          </div>
+          <div id="adminChecklistTemplatesTable" class="overflow-x-auto"></div>
+        </div>
+
+        <!-- Admin Sub 4: CSV Exports -->
+        <div id="admin-sub-exports" class="admin-sub-panel hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Export Reports (CSV)</h3>
+            <p class="text-xs text-slate-500">Download clean UTF-8 CSV files for accounting, NABH/clinic audits, or offline backup.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <button type="button" data-export="machines" class="csv-export-btn p-4 rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50 text-left transition">
+              <div class="font-bold text-sm text-slate-900">Machines Inventory</div>
+              <div class="text-xs text-slate-500 mt-1">All equipment, serials, AMC &amp; shot counters</div>
+            </button>
+            <button type="button" data-export="services" class="csv-export-btn p-4 rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50 text-left transition">
+              <div class="font-bold text-sm text-slate-900">Service Logs</div>
+              <div class="text-xs text-slate-500 mt-1">PM, calibration, costs &amp; Drive bill links</div>
+            </button>
+            <button type="button" data-export="breakdowns" class="csv-export-btn p-4 rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50 text-left transition">
+              <div class="font-bold text-sm text-slate-900">Breakdowns History</div>
+              <div class="text-xs text-slate-500 mt-1">Downtime hours, repair costs &amp; resolution</div>
+            </button>
+            <button type="button" data-export="checklists" class="csv-export-btn p-4 rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50 text-left transition">
+              <div class="font-bold text-sm text-slate-900">OT &amp; Daily Checklists</div>
+              <div class="text-xs text-slate-500 mt-1">Inspection audit trail &amp; pass/fail counts</div>
+            </button>
+            <button type="button" data-export="costs" class="csv-export-btn p-4 rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50 text-left transition">
+              <div class="font-bold text-sm text-slate-900">Cost Summary</div>
+              <div class="text-xs text-slate-500 mt-1">Per-machine maintenance spend &amp; AMC costs</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Admin Sub 5: Settings & Alerts -->
+        <div id="admin-sub-settings" class="admin-sub-panel hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">System Settings &amp; Dual-Email Alerts</h3>
+              <p class="text-xs text-slate-500">All changes write directly to the Google Sheet <code>Settings</code> tab.</p>
+            </div>
+            <button id="runDailyCheckNowBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100">
+              Run Daily Alert Check &amp; Email Now
+            </button>
+          </div>
+
+          <form id="adminSettingsForm" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Clinic Title (White-Label App &amp; Email Header)</label>
+              <input id="setClinicTitle" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Manager Email (Alert Recipient 1)</label>
+              <input id="setManagerEmail" type="email" placeholder="manager@example.com" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Doctor Email (Alert Recipient 2)</label>
+              <input id="setDoctorEmail" type="email" placeholder="doctor@example.com" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Service Reminder Window (Days)</label>
+              <input id="setServiceDays" type="number" min="1" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">AMC Expiry Reminder Window (Days)</label>
+              <input id="setAmcDays" type="number" min="1" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Overdue Escalation After (Days)</label>
+              <input id="setEscalationDays" type="number" min="1" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Shot Limit Alert Threshold (%)</label>
+              <input id="setShotPercent" type="number" min="1" max="100" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Change Admin Passcode (Leave blank to keep current)</label>
+              <input id="setNewPasscode" type="password" minlength="4" placeholder="Minimum 4 characters" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div class="sm:col-span-2">
+              <button id="saveSettingsBtn" type="submit" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm transition">
+                Save Settings
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 flex justify-around py-1.5 shadow-lg no-print">
+    <button type="button" data-tab="dashboard" class="mobile-nav-btn flex flex-col items-center py-1 px-2 text-slate-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      <span class="text-[11px] font-semibold mt-0.5">Home</span>
+    </button>
+    <button type="button" data-tab="service" class="mobile-nav-btn flex flex-col items-center py-1 px-2 text-slate-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <span class="text-[11px] font-semibold mt-0.5">Service</span>
+    </button>
+    <button type="button" data-tab="breakdowns" class="mobile-nav-btn relative flex flex-col items-center py-1 px-2 text-slate-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+      <span id="mobileBrkBadge" class="hidden absolute top-0.5 right-1 px-1 text-[10px] rounded-full bg-red-600 text-white font-bold">0</span>
+      <span class="text-[11px] font-semibold mt-0.5">Faults</span>
+    </button>
+    <button type="button" data-tab="checklist" class="mobile-nav-btn flex flex-col items-center py-1 px-2 text-slate-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+      <span class="text-[11px] font-semibold mt-0.5">OT Check</span>
+    </button>
+    <button type="button" data-tab="admin" class="mobile-nav-btn flex flex-col items-center py-1 px-2 text-slate-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+      <span class="text-[11px] font-semibold mt-0.5">Admin</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: Resolve Breakdown -->
+  <div id="resolveModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Resolve Breakdown Ticket</h3>
+        <button id="closeResolveModal" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+      </div>
+      <p id="resolveTicketLabel" class="text-xs text-slate-600"></p>
+      <form id="resolveBreakdownForm" class="space-y-3">
+        <input id="resolveTicketId" type="hidden" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Resolved Date *</label>
+            <input id="resolveDate" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Repair Cost (₹)</label>
+            <input id="resolveCost" type="number" min="0" step="any" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Resolution Notes *</label>
+          <textarea id="resolveNotes" rows="3" required placeholder="Parts replaced, vendor action, machine tested OK..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+        </div>
+        <button id="resolveSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm">
+          Mark Resolved &amp; Restore Machine
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add / Edit Machine -->
+  <div id="machineModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto no-print">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-xl my-8 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="machineModalTitle" class="text-base font-bold text-slate-900">Add Machine</h3>
+        <button id="closeMachineModal" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+      </div>
+      <form id="machineForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+        <input id="mMode" type="hidden" value="create" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Machine ID *</label>
+          <input id="mId" type="text" required placeholder="MCH005" class="w-full px-3 py-2 rounded-xl border border-slate-300 uppercase" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Machine Name *</label>
+          <input id="mName" type="text" required placeholder="e.g. CO2 Fractional Laser" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Category *</label>
+          <select id="mCategory" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option value="Clinical / Aesthetic">Clinical / Aesthetic</option>
+            <option value="Surgical / OT">Surgical / OT</option>
+            <option value="Sterilization">Sterilization</option>
+            <option value="Diagnostic">Diagnostic</option>
+            <option value="Utility / Backup">Utility / Backup</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Location / Room *</label>
+          <input id="mRoom" type="text" required placeholder="e.g. Laser Room 1 / Minor OT" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Brand &amp; Model</label>
+          <input id="mModel" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Serial Number</label>
+          <input id="mSerial" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Purchase Date</label>
+          <input id="mPurchaseDate" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Purchase Cost (₹)</label>
+          <input id="mPurchaseCost" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+          <select id="mStatus" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option value="Operational">Operational</option>
+            <option value="Under Maintenance">Under Maintenance</option>
+            <option value="Breakdown / Down">Breakdown / Down</option>
+            <option value="Retired">Retired</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Service Interval (Days)</label>
+          <input id="mInterval" type="number" min="1" value="90" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Last Service Date</label>
+          <input id="mLastService" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Next Service Due</label>
+          <input id="mNextService" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">AMC / Warranty Type</label>
+          <select id="mAmcType" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option value="None">None</option>
+            <option value="AMC">AMC</option>
+            <option value="CMC">CMC</option>
+            <option value="Warranty">Warranty</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">AMC Annual Cost (₹)</label>
+          <input id="mAmcCost" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">AMC Start Date</label>
+          <input id="mAmcStart" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">AMC Expiry Date</label>
+          <input id="mAmcExpiry" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Vendor Name</label>
+          <input id="mVendorName" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Vendor WhatsApp / Phone (with 91)</label>
+          <input id="mVendorPhone" type="text" placeholder="e.g. 919876543210" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Vendor Email</label>
+          <input id="mVendorEmail" type="email" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Track Laser/IPL Shots?</label>
+          <select id="mTrackShots" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option value="NO">NO</option>
+            <option value="YES">YES</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Current Shots</label>
+            <input id="mCurrentShots" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Max Limit</label>
+            <input id="mMaxShots" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+          <textarea id="mNotes" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea>
+        </div>
+        <div class="sm:col-span-2 flex justify-end gap-2 pt-2">
+          <button id="cancelMachineModal" type="button" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs">Cancel</button>
+          <button id="saveMachineBtn" type="submit" class="px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs">Save Machine</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add / Edit Checklist Template -->
+  <div id="tmplModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="tmplModalTitle" class="text-base font-bold text-slate-900">Checklist Item</h3>
+        <button id="closeTmplModal" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+      </div>
+      <form id="tmplForm" class="space-y-3 text-sm">
+        <input id="tId" type="hidden" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Frequency</label>
+            <select id="tFrequency" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+              <option value="Daily">Daily</option>
+              <option value="Weekly">Weekly</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Scope</label>
+            <select id="tScope" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+              <option value="All Machines">All Machines</option>
+              <option value="Surgical / OT">Surgical / OT</option>
+              <option value="Clinical / Aesthetic">Clinical / Aesthetic</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Order</label>
+            <input id="tOrder" type="number" min="1" value="1" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Active</label>
+            <select id="tActive" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+              <option value="YES">YES</option>
+              <option value="NO">NO</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Checklist Item Text *</label>
+          <textarea id="tText" rows="3" required class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea>
+        </div>
+        <button id="saveTmplBtn" type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm">Save Template</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Printable QR Stickers -->
+  <div id="qrPrintModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 overflow-y-auto p-4">
+    <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden">
+      <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50 no-print">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Printable Equipment QR Stickers</h3>
+          <p class="text-xs text-slate-500">Scanning any sticker opens that machine's direct view (<code>?machine=ID</code>).</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="qrPrintFilter" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+            <option value="ACTIVE">All Active Machines</option>
+            <option value="Clinical / Aesthetic">Clinical / Aesthetic</option>
+            <option value="Surgical / OT">Surgical / OT</option>
+          </select>
+          <button id="doPrintQrBtn" type="button" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">
+            Print Stickers
+          </button>
+          <button id="closeQrPrintModal" type="button" class="px-3 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold">
+            Close
+          </button>
+        </div>
+      </div>
+      <div id="qrPrintArea" class="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 bg-white"></div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
